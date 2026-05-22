@@ -45,7 +45,7 @@ private:
     float   TimeSinceLastSend    = 0.f;
     bool    bSessionReady        = false;
 
-    static constexpr float MoveSpeed    = 5.f;   // metres/sec (×100 for cm in UE5)
+    static constexpr float MoveSpeed    = 50.f;  // metres/sec — fast for testing, tune later
     static constexpr float SendInterval = 0.05f; // 20 Hz
 
     void SendMoveIntent();
