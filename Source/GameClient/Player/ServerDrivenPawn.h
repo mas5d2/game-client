@@ -8,6 +8,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class USkeletalMeshComponent;
 class USceneComponent;
+class UAnimInstance;
 
 UCLASS()
 class GAMECLIENT_API AServerDrivenPawn : public APawn
@@ -32,8 +33,24 @@ public:
     /** Called by GameClientPlayerController to engage/disengage auto-run. */
     void SetAutoRun(bool bEnable) { bAutoRun = bEnable; }
 
+    /** Returns smoothed ground speed in cm/s for the animation instance. */
+    float GetCurrentSpeed() const { return CurrentSpeedCmSec; }
+
+    /** Returns velocity so ABP_Manny (and any velocity-driven ABP) works correctly. */
+    virtual FVector GetVelocity() const override;
+
     UPROPERTY(BlueprintReadOnly, Category="Entity")
     FString EntityId;
+
+    /**
+     * Animation Blueprint class to drive the skeletal mesh.
+     * After creating ABP_Character in the editor, either:
+     *   a) Place this pawn in a Blueprint subclass and assign it here, or
+     *   b) Save ABP_Character at /Game/Animation/ABP_Character — it will be
+     *      auto-loaded by path in BeginPlay.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Animation")
+    TSubclassOf<UAnimInstance> AnimBlueprintClass;
 
 private:
     UPROPERTY(VisibleAnywhere, Category="Visuals")
@@ -48,11 +65,12 @@ private:
     // Desired position in UE5 cm, accumulated from input, converted to server coords on send.
     FVector DesiredPositionUE    = FVector::ZeroVector;
     float   CurrentYaw           = 0.f;
+    float   CurrentSpeedCmSec    = 0.f;  // smoothed, fed to CharacterAnimInstance
     float   TimeSinceLastSend    = 0.f;
     bool    bSessionReady        = false;
     bool    bAutoRun             = false;
 
-    static constexpr float MoveSpeed    = 50.f;  // metres/sec — fast for testing, tune later
+    static constexpr float MoveSpeed    = 6.f;   // metres/sec — normal MMO run speed
     static constexpr float SendInterval = 0.05f; // 20 Hz
 
     void SendMoveIntent();
