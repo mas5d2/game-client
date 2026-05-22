@@ -42,7 +42,9 @@ void AGameClientPlayerController::BeginPlay()
     {
         if (auto* Sub = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
         {
-            Sub->AddMappingContext(DefaultIMC, 0);
+            // Don't add the IMC here — it's added/removed in PlayerTick on button
+            // transitions so Mouse2D only fires when LMB or RMB is actually held.
+            (void)Sub;
         }
     }
 
@@ -67,6 +69,20 @@ void AGameClientPlayerController::PlayerTick(float DeltaTime)
     if (bWasAnyHeld != bIsAnyHeld)
     {
         UpdateMouseCapture();
+
+        // Add/remove the Mouse2D mapping context so orbit only fires while a
+        // button is held.  This avoids timing races with IsInputKeyDown inside
+        // the Enhanced Input callback.
+        if (ULocalPlayer* LP = GetLocalPlayer())
+        {
+            if (auto* Sub = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+            {
+                if (bIsAnyHeld)
+                    Sub->AddMappingContext(DefaultIMC, 0);
+                else
+                    Sub->RemoveMappingContext(DefaultIMC);
+            }
+        }
     }
 
     // ── Mouse orbit: handled by OnLook (Enhanced Input Mouse2D callback) ─────
@@ -92,11 +108,9 @@ void AGameClientPlayerController::PlayerTick(float DeltaTime)
     if (!Pawn) return;
 
     // ── RMB: pawn facing tracks camera direction ─────────────────────────────
-    // Mesh has +90° relative rotation, so actor yaw = controllerYaw - 90° makes
-    // the mesh world yaw = controllerYaw (character faces same direction as camera).
     if (bRMBHeld)
     {
-        Pawn->SetFacingYaw(GetControlRotation().Yaw - 90.f);
+        Pawn->SetFacingYaw(GetControlRotation().Yaw);
     }
 
     // ── Keyboard turning: A/D when no mouse button held ──────────────────────
@@ -112,7 +126,7 @@ void AGameClientPlayerController::PlayerTick(float DeltaTime)
             FRotator Rot = GetControlRotation();
             Rot.Yaw += TurnDelta;
             SetControlRotation(Rot);
-            Pawn->SetFacingYaw(Rot.Yaw - 90.f);
+            Pawn->SetFacingYaw(Rot.Yaw);
         }
     }
 
@@ -131,12 +145,8 @@ void AGameClientPlayerController::UpdateMouseCapture()
 
 void AGameClientPlayerController::OnLook(const FInputActionValue& Value)
 {
-    // Check current button state directly — bLMBHeld/bRMBHeld are updated in
-    // PlayerTick which may run after input events, so they can be stale.
-    const bool bLMB = IsInputKeyDown(EKeys::LeftMouseButton);
-    const bool bRMB = IsInputKeyDown(EKeys::RightMouseButton);
-    if (!bLMB && !bRMB) return;
-
+    // IMC is only active while LMB or RMB is held (added/removed in PlayerTick),
+    // so no button check needed here.
     const FVector2D Delta = Value.Get<FVector2D>();
     AddYawInput(Delta.X);
     AddPitchInput(-Delta.Y);  // invert: mouse up → camera tilts up
