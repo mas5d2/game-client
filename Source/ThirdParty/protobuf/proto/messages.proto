@@ -1,0 +1,94 @@
+syntax = "proto3";
+package game;
+
+// ─── Envelope ────────────────────────────────────────────────────────────────
+// Every message over the wire is wrapped in an envelope.
+// The payload is one of the oneof variants.
+
+message Envelope {
+    uint32 seq = 1;  // monotonically increasing per sender
+    oneof payload {
+        // C → S
+        LoginRequest    login_request    = 10;
+        MoveIntent      move_intent      = 11;
+
+        // S → C
+        LoginResponse   login_response   = 20;
+        SessionReady    session_ready    = 21;
+        EntityUpdate    entity_update    = 22;
+        EntityRemove    entity_remove    = 23;
+        ServerList      server_list      = 24;
+        ZoneSnapshot    zone_snapshot    = 25;
+    }
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+
+message LoginRequest {
+    string username     = 1;
+    string token        = 2;  // JWT from auth service
+    string character_id = 3;  // UUID of selected character
+    string server_id    = 4;  // ID of selected server from ServerList
+}
+
+message ServerEntry {
+    string server_id   = 1;
+    string name        = 2;
+    string region      = 3;
+    uint32 player_count = 4;
+    uint32 max_players  = 5;
+    string status      = 6;  // "online" | "full" | "locked"
+}
+
+message ServerList {
+    repeated ServerEntry servers = 1;
+}
+
+message LoginResponse {
+    bool   ok         = 1;
+    string session_id = 2;
+    string error      = 3;
+}
+
+message SessionReady {
+    string entity_id    = 1;  // ephemeral entity id for this session
+    Vec3   position     = 2;  // spawn position
+    string zone_id      = 3;
+    string session_id   = 4;  // per-connection session id — use in MoveIntent
+    string character_id = 5;  // stable character UUID — used by zone for DB persistence
+}
+
+// ─── Movement ─────────────────────────────────────────────────────────────────
+
+message MoveIntent {
+    string session_id = 1;
+    Vec3   position   = 2;  // desired position
+    float  yaw        = 3;  // facing
+}
+
+// ─── World State ──────────────────────────────────────────────────────────────
+
+message EntityUpdate {
+    string entity_id   = 1;
+    string entity_type = 2;  // "player" | "npc" | "object"
+    Vec3   position    = 3;
+    float  yaw         = 4;
+    string zone_id     = 5;
+}
+
+message EntityRemove {
+    string entity_id = 1;
+}
+
+// Sent once to a newly joined client — current state of all entities in zone.
+message ZoneSnapshot {
+    repeated EntityUpdate entities = 1;
+}
+
+// ─── Primitives ───────────────────────────────────────────────────────────────
+
+message Vec3 {
+    float x = 1;
+    float y = 2;
+    float z = 3;
+}
