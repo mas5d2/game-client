@@ -6,7 +6,8 @@
 
 class USpringArmComponent;
 class UCameraComponent;
-class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class USceneComponent;
 
 UCLASS()
 class GAMECLIENT_API AServerDrivenPawn : public APawn
@@ -18,7 +19,6 @@ public:
 
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
-    virtual void SetupPlayerInputComponent(UInputComponent* InputComponent) override;
 
     // Called by EntitySubsystem when our EntityUpdate arrives from server.
     void ApplyServerPosition(FVector ServerPos, float Yaw);
@@ -26,12 +26,18 @@ public:
     // Called by GameClientInstance when SessionReady is received.
     void OnSessionReady(const FString& InEntityId, FVector SpawnPos);
 
+    /** Called by GameClientPlayerController each frame when RMB held. */
+    void SetFacingYaw(float NewYaw);
+
+    /** Called by GameClientPlayerController to engage/disengage auto-run. */
+    void SetAutoRun(bool bEnable) { bAutoRun = bEnable; }
+
     UPROPERTY(BlueprintReadOnly, Category="Entity")
     FString EntityId;
 
 private:
-    UPROPERTY()
-    UStaticMeshComponent* MeshComponent;
+    UPROPERTY(VisibleAnywhere, Category="Visuals")
+    USkeletalMeshComponent* MeshComponent;
 
     UPROPERTY()
     USpringArmComponent* SpringArm;
@@ -44,6 +50,7 @@ private:
     float   CurrentYaw           = 0.f;
     float   TimeSinceLastSend    = 0.f;
     bool    bSessionReady        = false;
+    bool    bAutoRun             = false;
 
     static constexpr float MoveSpeed    = 50.f;  // metres/sec — fast for testing, tune later
     static constexpr float SendInterval = 0.05f; // 20 Hz
