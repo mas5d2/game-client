@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
 #include "Network/GameNetworkManager.h"
+#include "World/EntitySubsystem.h"
 #include "Tickable.h"
 #include "GameClientInstance.generated.h"
 

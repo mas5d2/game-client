@@ -185,16 +185,32 @@ void UGameClientInstance::OnEnvelopeReceived(const game::Envelope& Envelope)
         {
             const auto& Snap = Envelope.zone_snapshot();
             UE_LOG(LogGameClient, Log, TEXT("ZoneSnapshot: %d entities"), Snap.entities_size());
+            if (auto* ES = GetSubsystem<UEntitySubsystem>())
+            {
+                ES->HandleSnapshot(Snap);
+            }
             break;
         }
 
         case Payload::kEntityUpdate:
-            break; // high frequency — World subsystem will handle this
+        {
+            if (auto* ES = GetSubsystem<UEntitySubsystem>())
+            {
+                ES->HandleUpdate(Envelope.entity_update());
+            }
+            break;
+        }
 
         case Payload::kEntityRemove:
+        {
             UE_LOG(LogGameClient, Log, TEXT("EntityRemove: %s"),
                 UTF8_TO_TCHAR(Envelope.entity_remove().entity_id().c_str()));
+            if (auto* ES = GetSubsystem<UEntitySubsystem>())
+            {
+                ES->HandleRemove(Envelope.entity_remove());
+            }
             break;
+        }
 
         default:
             break;
