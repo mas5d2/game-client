@@ -21,6 +21,7 @@ class GAMECLIENT_API AEntityActor : public AActor
 
 public:
     AEntityActor();
+    virtual void BeginPlay() override;
 
     void InitEntity(const FString& InEntityId, EEntityType InType);
     void SetServerPosition(FVector Position, float YawDegrees);

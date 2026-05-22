@@ -36,7 +36,8 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Network")
     TArray<FString> PendingCharacterList;
 
-    FGameNetworkManager* GetNetworkManager() { return NetworkManager.Get(); }
+    FGameNetworkManager* GetNetworkManager()  { return NetworkManager.Get(); }
+    const FString&       GetStoredSessionId() const { return StoredSessionId; }
 
 private:
     // ── Config — read from DefaultGame.ini [/Script/GameClient.GameClientInstance] ──
@@ -54,6 +55,7 @@ private:
     FString StoredToken;
     FString StoredSessionId;
     FString StoredServerId;
+    FString LocalEntityId;
 
     void OnEnvelopeReceived(const game::Envelope& Envelope);
 };

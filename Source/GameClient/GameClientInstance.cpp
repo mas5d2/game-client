@@ -1,5 +1,6 @@
 #include "GameClientInstance.h"
 #include "Network/Proto/ProtobufIncludes.h"
+#include "Player/ServerDrivenPawn.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 
@@ -175,9 +176,27 @@ void UGameClientInstance::OnEnvelopeReceived(const game::Envelope& Envelope)
         case Payload::kSessionReady:
         {
             const auto& S = Envelope.session_ready();
-            UE_LOG(LogGameClient, Log, TEXT("=== SESSION READY === entity=%s zone=%s"),
-                UTF8_TO_TCHAR(S.entity_id().c_str()),
-                UTF8_TO_TCHAR(S.zone_id().c_str()));
+            LocalEntityId = UTF8_TO_TCHAR(S.entity_id().c_str());
+            const auto& P = S.position();
+            FVector SpawnPos(P.x(), P.y(), P.z());
+
+            UE_LOG(LogGameClient, Log, TEXT("=== SESSION READY === entity=%s zone=%s spawn=(%s)"),
+                *LocalEntityId,
+                UTF8_TO_TCHAR(S.zone_id().c_str()),
+                *SpawnPos.ToString());
+
+            // Tell subsystem which entity is local so it won't spawn an actor for us
+            if (auto* ES = GetSubsystem<UEntitySubsystem>())
+            {
+                ES->SetLocalEntityId(LocalEntityId);
+            }
+
+            // Tell the pawn where to start
+            if (AServerDrivenPawn* Pawn = Cast<AServerDrivenPawn>(
+                    GetWorld()->GetFirstPlayerController()->GetPawn()))
+            {
+                Pawn->OnSessionReady(LocalEntityId, SpawnPos);
+            }
             break;
         }
 
@@ -194,9 +213,22 @@ void UGameClientInstance::OnEnvelopeReceived(const game::Envelope& Envelope)
 
         case Payload::kEntityUpdate:
         {
-            if (auto* ES = GetSubsystem<UEntitySubsystem>())
+            const auto& U  = Envelope.entity_update();
+            FString EId    = UTF8_TO_TCHAR(U.entity_id().c_str());
+            const auto& P  = U.position();
+
+            if (EId == LocalEntityId)
             {
-                ES->HandleUpdate(Envelope.entity_update());
+                // Server-authoritative position for local player → update pawn
+                if (AServerDrivenPawn* Pawn = Cast<AServerDrivenPawn>(
+                        GetWorld()->GetFirstPlayerController()->GetPawn()))
+                {
+                    Pawn->ApplyServerPosition(FVector(P.x(), P.y(), P.z()), U.yaw());
+                }
+            }
+            else if (auto* ES = GetSubsystem<UEntitySubsystem>())
+            {
+                ES->HandleUpdate(U);
             }
             break;
         }

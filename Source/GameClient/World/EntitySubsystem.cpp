@@ -84,6 +84,9 @@ AEntityActor* UEntitySubsystem::SpawnEntity(
     FVector        Position,
     float          Yaw)
 {
+    // Don't spawn an actor for the local player — the pawn represents them
+    if (EntityId == LocalEntityId) return nullptr;
+
     UWorld* World = GetGameInstance()->GetWorld();
     if (!World) return nullptr;
 
