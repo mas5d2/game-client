@@ -6,7 +6,7 @@
 #include "Tickable.h"
 #include "GameClientInstance.generated.h"
 
-UCLASS()
+UCLASS(Config=Game)
 class GAMECLIENT_API UGameClientInstance : public UGameInstance, public FTickableGameObject
 {
     GENERATED_BODY()
@@ -20,31 +20,39 @@ public:
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UGameClientInstance, STATGROUP_Tickables); }
     virtual bool IsTickable() const override { return NetworkManager != nullptr; }
 
-    // Connect to gateway — sends ServerList immediately on connect.
     UFUNCTION(BlueprintCallable, Category="Network")
     bool ConnectToGateway(const FString& Host, int32 Port);
 
     UFUNCTION(BlueprintCallable, Category="Network")
     bool IsConnected() const;
 
-    // Send login request after server selection.
     UFUNCTION(BlueprintCallable, Category="Network")
     void Login(const FString& Token, const FString& ServerId);
 
-    // Select a character to enter the world with.
     UFUNCTION(BlueprintCallable, Category="Network")
     void SelectCharacter(const FString& CharacterId);
 
-    // Characters received from server after login — IDs available for selection.
     UPROPERTY(BlueprintReadOnly, Category="Network")
     TArray<FString> PendingCharacterList;
 
     FGameNetworkManager* GetNetworkManager() { return NetworkManager.Get(); }
 
 private:
+    // ── Config — read from DefaultGame.ini [/Script/GameClient.GameClientInstance] ──
+    UPROPERTY(Config)
+    FString GatewayHost = TEXT("127.0.0.1");
+
+    UPROPERTY(Config)
+    int32 GatewayPort = 7001;
+
+    UPROPERTY(Config)
+    FString DevToken;
+
+    // ── Runtime state ─────────────────────────────────────────────────────────
     TUniquePtr<FGameNetworkManager> NetworkManager;
-    FString                         StoredToken;
-    FString                         StoredSessionId;
+    FString StoredToken;
+    FString StoredSessionId;
+    FString StoredServerId;
 
     void OnEnvelopeReceived(const game::Envelope& Envelope);
 };
