@@ -5,7 +5,7 @@
 
 AEntityActor::AEntityActor()
 {
-    PrimaryActorTick.bCanEverTick = false;
+    PrimaryActorTick.bCanEverTick = true;
 
     MeshComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
     SetRootComponent(MeshComponent);
@@ -32,10 +32,39 @@ void AEntityActor::InitEntity(const FString& InEntityId, EEntityType InType)
 
 void AEntityActor::SetServerPosition(FVector ServerPos, float YawDegrees)
 {
-    SetActorLocationAndRotation(
-        CoordConvert::ToUE(ServerPos),
-        FRotator(0.f, YawDegrees, 0.f),
-        false, nullptr, ETeleportType::TeleportPhysics);
+    const FVector NewTargetUE = CoordConvert::ToUE(ServerPos);
+
+    if (!bHasTarget || FVector::DistSquared(NewTargetUE, GetActorLocation()) > SnapThresholdSq)
+    {
+        // First update or large correction (teleport / respawn) — snap immediately
+        SetActorLocationAndRotation(
+            NewTargetUE,
+            FRotator(0.f, YawDegrees, 0.f),
+            false, nullptr, ETeleportType::TeleportPhysics);
+        TargetYaw = YawDegrees;
+        bHasTarget = true;
+    }
+    else
+    {
+        TargetYaw = YawDegrees;
+    }
+
+    TargetPositionUE = NewTargetUE;
+}
+
+void AEntityActor::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+
+    if (!bHasTarget) return;
+
+    const FVector  CurrentPos = GetActorLocation();
+    const FRotator CurrentRot = GetActorRotation();
+
+    const FVector  NewPos = FMath::VInterpTo(CurrentPos, TargetPositionUE, DeltaSeconds, 15.f);
+    const FRotator NewRot = FMath::RInterpTo(CurrentRot, FRotator(0.f, TargetYaw, 0.f), DeltaSeconds, 10.f);
+
+    SetActorLocationAndRotation(NewPos, NewRot, false, nullptr, ETeleportType::None);
 }
 
 void AEntityActor::ApplyTypeVisuals()
